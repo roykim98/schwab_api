@@ -332,6 +332,8 @@ pub enum ExerciseType {
     America,
     #[serde(rename = "E")]
     European,
+    #[serde(other)]
+    Unknown,
 }
 
 /// M for End Of Month Expiration Calendar Cycle. (To match the last business day of the month), Q for Quarterly expirations (last business day of the quarter month MAR/JUN/SEP/DEC), W for Weekly expiration (also called Friday Short Term Expirations) and S for Expires 3rd Friday of the month (also known as regular options).
@@ -363,6 +365,8 @@ pub enum SettlementType {
     AM,
     #[serde(rename = "P")]
     PM,
+    #[serde(other)]
+    Unknown,
 }
 
 #[cfg(test)]
@@ -381,5 +385,29 @@ mod tests {
         let val = serde_json::from_str::<HashMap<String, OptionResponse>>(json);
         println!("{val:?}");
         assert!(val.is_ok());
+    }
+
+    #[test]
+    fn test_unknown_settlement_and_exercise_type() {
+        let s: SettlementType = serde_json::from_str("\"\\u0000\"").unwrap();
+        assert_eq!(s, SettlementType::Unknown);
+        let e: ExerciseType = serde_json::from_str("\"\\u0000\"").unwrap();
+        assert_eq!(e, ExerciseType::Unknown);
+        assert_eq!(
+            serde_json::from_str::<SettlementType>("\"A\"").unwrap(),
+            SettlementType::AM
+        );
+        assert_eq!(
+            serde_json::from_str::<SettlementType>("\"P\"").unwrap(),
+            SettlementType::PM
+        );
+        assert_eq!(
+            serde_json::from_str::<ExerciseType>("\"A\"").unwrap(),
+            ExerciseType::America
+        );
+        assert_eq!(
+            serde_json::from_str::<ExerciseType>("\"E\"").unwrap(),
+            ExerciseType::European
+        );
     }
 }

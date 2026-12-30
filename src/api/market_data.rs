@@ -14,10 +14,36 @@ use crate::model;
 use super::endpoints;
 
 async fn process_error(rsp: Response) -> Result<Error, Error> {
-    let json = rsp.text().await?;
-    dbg!(&json);
-    let error_response: model::ErrorResponse = serde_json::from_str(&json)?;
-    Ok(Error::Response(error_response))
+    let http_status = rsp.status();
+    let body = rsp.text().await?;
+    if let Ok(error_response) = serde_json::from_str::<model::ErrorResponse>(&body) {
+        return Ok(Error::Response(error_response));
+    }
+    let mapped_status = match http_status {
+        StatusCode::BAD_REQUEST => model::market_data::error_response::StatusCode::BadRequest,
+        StatusCode::UNAUTHORIZED => model::market_data::error_response::StatusCode::Unauthorized,
+        StatusCode::NOT_FOUND => model::market_data::error_response::StatusCode::NotFound,
+        _ => model::market_data::error_response::StatusCode::InternalServerError,
+    };
+    let snippet: String = body.trim().chars().take(200).collect();
+    let detail = if snippet.is_empty() {
+        None
+    } else {
+        Some(snippet)
+    };
+    Ok(Error::Response(model::ErrorResponse {
+        errors: vec![model::market_data::error_response::Error {
+            id: String::new(),
+            status: mapped_status,
+            title: format!(
+                "HTTP {} {}",
+                http_status.as_u16(),
+                http_status.canonical_reason().unwrap_or("Error")
+            ),
+            detail,
+            source: None,
+        }],
+    }))
 }
 
 /// Get Quotes by list of symbols.
